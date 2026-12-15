@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🍍 Ананасовый Тетрис</title>
+<style>
+  :root{
+    --bg1:#ffe9a8;
+    --bg2:#ffd166;
+    --leaf:#3a9d23;
+    --leaf-dark:#1f6b12;
+    --skin:#e8a22a;
+    --ink:#4a2c05;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body{height:100%;}
+  body{
+    font-family:'Trebuchet MS','Segoe UI',sans-serif;
+    background:
+      radial-gradient(circle at 15% 20%, rgba(255,255,255,.55), transparent 40%),
+      radial-gradient(circle at 85% 80%, rgba(255,255,255,.35), transparent 45%),
+      repeating-linear-gradient(45deg, #ffe9a8 0 26px, #ffdf8a 26px 52px);
+    color:var(--ink);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    min-height:100vh;
+    padding:16px;
+    overflow-x:hidden;
+  }
+  /* плавающие ананасики на фоне */
+  .floaty{
+    position:fixed;
+    font-size:42px;
+    opacity:.25;
+    animation:floaty 12s ease-in-out infinite;
+    pointer-events:none;
+    user-select:none;
+    z-index:0;
+  }
+  @keyframes floaty{
+    0%,100%{transform:translateY(0) rotate(-8deg);}
+    50%{transform:translateY(-28px) rotate(8deg);}
+  }
+  .game-wrap{
+    position:relative;
+    z-index:1;
+    display:flex;
+    gap:18px;
+    align-items:flex-start;
+    background:linear-gradient(160deg,#fff6d8,#ffe6a0);
+    border:6px solid var(--skin);
+    outline:4px dashed var(--leaf);
+    border-radius:28px;
+    padding:20px;
+    box-shadow:0 18px 40px rgba(74,44,5,.35), inset 0 0 30px rgba(232,162,42,.25);
+    flex-wrap:wrap;
+    justify-content:center;
+  }
+  h1{
+    width:100%;
+    text-align:center;
+    font-size:clamp(22px,4vw,34px);
+    letter-spacing:1px;
+    text-shadow:2px 2px 0 #fff3c4, 4px 4px 0 rgba(58,157,35,.35);
+    margin-bottom:4px;
+  }
+  h1 small{display:block;font-size:.45em;color:#8a5a10;letter-spacing:3px;text-transform:uppercase;}
+  canvas{
+    background:
+      linear-gradient(rgba(255,255,255,.15), rgba(255,255,255,.15)),
+      repeating-conic-gradient(#f7dfa0 0% 25%, #f2d488 25% 50%);
+    background-size:100% 100%, 30px 30px;
+    border:5px solid var(--ink);
+    border-radius:14px;
+    box-shadow:inset 0 0 25px rgba(74,44,5,.35), 0 8px 18px rgba(74,44,5,.25);
+    display:block;
+    touch-action:none;
+  }
+  .side{
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+    width:190px;
+  }
+  .panel{
+    background:linear-gradient(160deg,#fffbe8,#ffe9a8);
+    border:3px solid var(--skin);
+    border-radius:16px;
+    padding:10px 14px;
+    box-shadow:0 4px 10px rgba(74,44,5,.2);
+  }
+  .panel h2{
+    font-size:13px;
+    text-transform:uppercase;
+    letter-spacing:2px;
+    color:#8a5a10;
+    margin-bottom:4px;
+    display:flex;
+    align-items:center;
+    gap:6px;
+  }
+  .panel .big{font-size:26px; font-weight:bold;}
+  #nextCanvas{margin-top:6px;border-width:3px;background:#fff3c4;}
+  .btn{
+    font-family:inherit;
+    font-size:16px;
+    font-weight:bold;
+    color:#fff;
+    background:linear-gradient(160deg,var(--leaf),var(--leaf-dark));
+    border:none;
+    border-bottom:5px solid #14520c;
+    border-radius:14px;
+    padding:12px 10px;
+    cursor:pointer;
+    letter-spacing:1px;
+    transition:transform .08s;
+  }
+  .btn:hover{transform:translateY(-2px);}
+  .btn:active{transform:translateY(2px);border-bottom-width:2px;}
+  .keys{font-size:12.5px;line-height:1.7;color:#6b4409;}
+  .keys b{
+    background:#fff;
+    border:1px solid #d8b25e;
+    border-radius:5px;
+    padding:0 5px;
+    box-shadow:0 2px 0 #d8b25e;
+    font-family:monospace;
+  }
+  .overlay{
+    position:absolute;
+    inset:0;
+    border-radius:24px;
+    background:rgba(74,44,5,.72);
+    backdrop-filter:blur(3px);
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    gap:14px;
+    color:#fff3c4;
+    text-align:center;
+    z-index:5;
+  }
+  .overlay.hidden{display:none;}
+  .overlay .emoji{font-size:70px;animation:bounce 1s infinite alternate;}
+  @keyframes bounce{from{transform:translateY(0) rotate(-6deg);}to{transform:translateY(-16px) rotate(6deg);}}
+  .overlay h3{font-size:34px;text-shadow:3px 3px 0 rgba(0,0,0,.4);}
+  .overlay p{font-size:16px;max-width:340px;line-height:1.5;}
+  .mobile-controls{
+    display:none;
+    width:100%;
+    justify-content:center;
+    gap:10px;
+    flex-wrap:wrap;
+  }
+  .mbtn{
+    font-size:22px;
+    padding:14px 20px;
+    background:linear-gradient(160deg,#ffd166,#e8a22a);
+    border:3px solid var(--ink);
+    border-radius:14px;
+    color:var(--ink);
+    cursor:pointer;
+    user-select:none;
+    -webkit-user-select:none;
+    touch-action:manipulation;
+  }
+  .mbtn:active{transform:scale(.92);}
+  @media (pointer:coarse){ .mobile-controls{display:flex;} }
+  footer{width:100%;text-align:center;font-size:12px;color:#8a5a10;margin-top:2px;}
+</style>
+</head>
+<body>
+
+<div class="floaty" style="top:8%;left:5%;">🍍</div>
+<div class="floaty" style="top:70%;left:8%;animation-delay:-3s;">🍍</div>
+<div class="floaty" style="top:15%;right:6%;animation-delay:-6s;">🍍</div>
+<div class="floaty" style="top:75%;right:9%;animation-delay:-9s;">🍍</div>
+
+<div class="game-wrap">
+  <h1>🍍 Ананасовый Тетрис 🍍<small>sweet &amp; tropical edition</small></h1>
+
+  <canvas id="board" width="300" height="600"></canvas>
+
+  <div class="side">
+    <div class="panel">
+      <h2>🍍 Очки</h2>
+      <div class="big" id="score">0</div>
+    </div>
+    <div class="panel">
+      <h2>🌴 Уровень</h2>
+      <div class="big" id="level">1</div>
+    </div>
+    <div class="panel">
+      <h2>🧃 Линии</h2>
+      <div class="big" id="lines">0</div>
+    </div>
+    <div class="panel">
+      <h2>👀 Следующая</h2>
+      <canvas id="nextCanvas" width="120" height="120"></canvas>
+    </div>
+    <button class="btn" id="pauseBtn">⏸ Пауза</button>
+    <button class="btn" id="restartBtn" style="background:linear-gradient(160deg,#e8a22a,#b06f0a);border-bottom-color:#7a4a05;">🔄 Заново</button>
+    <div class="panel keys">
+      <h2>🎮 Управление</h2>
+      <b>←</b><b>→</b> движение &nbsp; <b>↑</b> поворот<br>
+      <b>↓</b> мягкий падение &nbsp; <b>Space</b> сброс<br>
+      <b>P</b> пауза
+    </div>
+  </div>
+
+  <div class="mobile-controls">
+    <button class="mbtn" data-act="left">⬅️</button>
+    <button class="mbtn" data-act="rot">🔄</button>
+    <button class="mbtn" data-act="right">➡️</button>
+    <button class="mbtn" data-act="down">⬇️</button>
+    <button class="mbtn" data-act="drop">⏬</button>
+  </div>
+
+  <div class="overlay hidden" id="overlay">
+    <div class="emoji" id="ovEmoji">🍍</div>
+    <h3 id="ovTitle">Ананасовый Тетрис</h3>
+    <p id="ovText">Собирай сочные ряды из тропических кусочков ананаса!</p>
+    <button class="btn" id="ovBtn" style="padding:14px 34px;">▶ Начать сок! 🍍</button>
+  </div>
+
+  <footer>Сделано с 🍍 — чем больше линий, тем слаще победа!</footer>
+</div>
+
+<script>
+(() => {
+"use strict";
+
+/* ---------- Константы ---------- */
+const COLS = 10, ROWS = 20, CELL = 30;
+const boardCv = document.getElementById('board');
+const ctx = boardCv.getContext('2d');
+const nextCv = document.getElementById('nextCanvas');
+const nctx = nextCv.getContext('2d');
+
+/* Фигуры в ананасовой палитре — каждый блок как долька ананаса */
+const SHAPES = {
+  I: { cells: [[0,1],[1,1],[2,1],[3,1]], w:4, h:2, color:'#ffd93d' }, // ярко-жёлтая мякоть
+  O: { cells: [[0,0],[1,0],[0,1],[1,1]], w:2, h:2, color:'#ffc02e' }, // золотая корка
+  T: { cells: [[1,0],[0,1],[1,1],[2,1]], w:3, h:2, color:'#f5a623' }, // карамель
+  S: { cells: [[1,0],[2,0],[0,1],[1,1]], w:3, h:2, color:'#e8941a' }, // янтарь
+  Z: { cells: [[0,0],[1,0],[1,1],[2,1]], w:3, h:2, color:'#d9822b' }, // корица
+  J: { cells: [[0,0],[0,1],[1,1],[2,1]], w:3, h:2, color:'#b8860b' }, // тёмный мёд
+  L: { cells: [[2,0],[0,1],[1,1],[2,1]], w:3, h:2, color:'#ff9f1c' }  // манго-нанас
+};
+const KEYS = Object.keys(SHAPES);
+
+const LEAF = '#3a9d23';       // листики на «шляпке» фигур
+const RIND = 'rgba(122,74,5,.9)'; // прожилки сеточки ананаса
+
+/* ---------- Состояние ---------- */
+let grid, cur, next, score, lines, level;
+let dropTimer = 0, lastTime = 0, acc = 0;
+let running = false, paused = false, gameOver = false;
+let flashRows = [];   // линии, которые сейчас «давятся» (анимация сока)
+let flashT = 0;
+
+const $ = id => document.getElementById(id);
+
+/* ---------- Логика ---------- */
+function emptyGrid(){
+  return Array.from({length:ROWS}, () => Array(COLS).fill(null));
+}
+
+function spawn(){
+  const def = SHAPES[next.key];
+  const cells = def.cells.map(c => [c[0], c[1]]);
+  cur = { key: next.key, cells, x: Math.floor((COLS - def.w)/2), y: -1, color: def.color };
+  next = { key: KEYS[Math.floor(Math.random()*KEYS.length)] };
+  drawNext();
+  if (collides(cur.cells, cur.x, cur.y)) endGame();
+}
+
+function collides(cells, ox, oy){
+  for (const [cx, cy] of cells){
+    const x = ox + cx, y = oy + cy;
+    if (x < 0 || x >= COLS || y >= ROWS) return true;
+    if (y >= 0 && grid[y][x]) return true;
+  }
+  return false;
+}
+
+function rotateCells(cells, w){
+  // поворот вокруг центра ограничивающей рамки фигуры
+  return cells.map(([x,y]) => [w - 1 - y, x]);
+}
+
+function frameW(){
+  return cur.cells.reduce((m,c)=>Math.max(m,c[0]+1), 0);
+}
+
+function tryRotate(){
+  const fw = frameW();
+  const rot = rotateCells(cur.cells, fw);
+  // простой wall-kick: пробуем смещения
+  for (const k of [0,-1,1,-2,2]){
+    if (!collides(rot, cur.x + k, cur.y)){
+      cur.cells = rot;
+      cur.x += k;
+      return;
+    }
+  }
+}
+
+function move(dx){
+  if (!collides(cur.cells, cur.x + dx, cur.y)) cur.x += dx;
+}
+
+function stepDown(){
+  if (!collides(cur.cells, cur.x, cur.y + 1)){
+    cur.y++;
+  } else {
+    lockPiece();
+  }
+}
+
+function hardDrop(){
+  while (!collides(cur.cells, cur.x, cur.y + 1)){ cur.y++; score += 2; }
+  lockPiece();
+}
+
+function lockPiece(){
+  for (const [cx, cy] of cur.cells){
+    const x = cur.x + cx, y = cur.y + cy;
+    if (y >= 0) grid[y][x] = cur.color;
+  }
+  clearLines();
+  spawn();
+  updateHud();
+}
+
+function clearLines(){
+  const full = [];
+  for (let y = 0; y < ROWS; y++){
+    if (grid[y].every(c => c !== null)) full.push(y);
+  }
+  if (!full.length) return;
+  flashRows = full;
+  flashT = performance.now();
+  // удаление
+  for (const y of full) grid.splice(y, 1);
+  for (let i = 0; i < full.length; i++) grid.unshift(Array(COLS).fill(null));
+  const pts = [0, 100, 300, 500, 800][full.length] * level;
+  score += pts;
+  lines += full.length;
+  level = Math.floor(lines / 10) + 1;
+  splash(full.length);
+}
+
+function dropInterval(){
+  return Math.max(90, 800 - (level - 1) * 70);
+}
+
+function currentSpeed(){ return dropInterval(); }
+
+/* ---------- Рендер ---------- */
+function drawBlock(c, px, py, size, color, opts = {}){
+  const pad = size * 0.06;
+  const x = px + pad, y = py + pad, s = size - pad*2;
+  const r = s * 0.28;
+
+  c.save();
+
+  // тень под блоком
+  c.fillStyle = 'rgba(74,44,5,.25)';
+  roundRect(c, x+2, y+3, s, s, r);
+  c.fill();
+
+  // основной «мякотный» градиент
+  const grad = c.createLinearGradient(x, y, x + s, y + s);
+  grad.addColorStop(0, shade(color, 35));
+  grad.addColorStop(.55, color);
+  grad.addColorStop(1, shade(color, -30));
+  c.fillStyle = grad;
+  roundRect(c, x, y, s, s, r);
+  c.fill();
+
+  // сеточка ромбиков — узор ананасовой кожуры
+  c.strokeStyle = RIND;
+  c.lineWidth = Math.max(1, s * 0.045);
+  c.save();
+  roundRect(c, x, y, s, s, r);
+  c.clip();
+  c.beginPath();
+  const step = s / 2.2;
+  for (let d = -s; d < s*2; d += step){
+    c.moveTo(x + d, y);         c.lineTo(x + d + s, y + s);
+    c.moveTo(x + d + s, y);     c.lineTo(x + d, y + s);
+  }
+  c.stroke();
+  c.restore();
+
+  // блик
+  c.fillStyle = 'rgba(255,255,255,.5)';
+  c.beginPath();
+  c.ellipse(x + s*0.32, y + s*0.28, s*0.16, s*0.10, -0.6, 0, Math.PI*2);
+  c.fill();
+
+  // маленький зелёный листик в углу — «хвостик» ананаса
+  if (opts.leaf){
+    c.fillStyle = LEAF;
+    c.beginPath();
+    c.moveTo(x + s*0.72, y + s*0.10);
+    c.quadraticCurveTo(x + s*0.95, y - s*0.12, x + s*1.02, y + s*0.06);
+    c.quadraticCurveTo(x + s*0.88, y + s*0.18, x + s*0.72, y + s*0.10);
+    c.fill();
+    c.strokeStyle = '#1f6b12';
+    c.lineWidth = 1;
+    c.stroke();
+  }
+
+  // контур
+  c.strokeStyle = 'rgba(74,44,5,.55)';
+  c.lineWidth = Math.max(1, s*0.05);
+  roundRect(c, x, y, s, s, r);
+  c.stroke();
+
+  c.restore();
+}
+
+function roundRect(c, x, y, w, h, r){
+  c.beginPath();
+  c.moveTo(x+r, y);
+  c.arcTo(x+w, y,   x+w, y+h, r);
+  c.arcTo(x+w, y+h, x,   y+h, r);
+  c.arcTo(x,   y+h, x,   y,   r);
+  c.arcTo(x,   y,   x+w, y,   r);
+  c.closePath();
+}
+
+function shade(hex, amt){
+  const n = parseInt(hex.slice(1), 16);
+  let r = (n >> 16) + amt, g = ((n >> 8) & 0xff) + amt, b = (n & 0xff) + amt;
+  r = Math.min(255, Math.max(0, r));
+  g = Math.min(255, Math.max(0, g));
+  b = Math.min(255, Math.max(0, b));
+  return `rgb(${r},${g},${b})`;
+}
+
+function ghostY(){
+  let gy = cur.y;
+  while (!collides(cur.cells, cur.x, gy + 1)) gy++;
+  return gy;
+}
+
+function render(now){
+  ctx.clearRect(0, 0, boardCv.width, boardCv.height);
+
+  // фон-сетка клетки
+  ctx.strokeStyle = 'rgba(122,74,5,.12)';
+  ctx.lineWidth = 1;
+  for (let i = 1; i < COLS; i++){
+    ctx.beginPath(); ctx.moveTo(i*CELL, 0); ctx.lineTo(i*CELL, ROWS*CELL); ctx.stroke();
+  }
+  for (let j = 1; j < ROWS; j++){
+    ctx.beginPath(); ctx.moveTo(0, j*CELL); ctx.lineTo(COLS*CELL, j*CELL); ctx.stroke();
+  }
+
+  // зафиксированные блоки
+  for (let y = 0; y < ROWS; y++){
+    const flashing = flashRows.includes(y) && now - flashT < 220;
+    for (let x = 0; x < COLS; x++){
+      const col = grid[y][x];
+      if (col) drawBlock(ctx, x*CELL, y*CELL, CELL, col, { leaf: (x+y)%3===0 });
+      if (flashing){
+        ctx.fillStyle = `rgba(255,255,255,${0.85 * (1 - (now-flashT)/220)})`;
+        ctx.fillRect(x*CELL, y*CELL, CELL, CELL);
+      }
+    }
+  }
+
+  if (cur && !gameOver){
+    // призрак
+    const gy = ghostY();
+    ctx.save();
+    ctx.globalAlpha = .28;
+    for (const [cx, cy] of cur.cells){
+      const x = (cur.x + cx)*CELL, y = (gy + cy)*CELL;
+      if (gy + cy >= 0){
+        ctx.fillStyle = cur.color;
+        roundRect(ctx, x+3, y+3, CELL-6, CELL-6, 8);
+        ctx.fill();
+        ctx.strokeStyle = '#4a2c05';
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+
+    // текущая фигура
+    for (const [cx, cy] of cur.cells){
+      const y = cur.y + cy;
+      if (y >= 0) drawBlock(ctx, (cur.x+cx)*CELL, y*CELL, CELL, cur.color, { leaf:true });
+    }
+  }
+
+  // капли «сока» при очистке
+  if (flashRows.length && now - flashT < 500){
+    const t = (now - flashT) / 500;
+    ctx.fillStyle = `rgba(255,200,40,${1-t})`;
+    for (const y of flashRows){
+      for (let i = 0; i < 6; i++){
+        const dx = ((i*53 + y*29) % COLS) * CELL + CELL/2;
+        ctx.beginPath();
+        ctx.arc(dx, y*CELL + t*80, 4*(1-t)+1, 0, Math.PI*2);
+        ctx.fill();
+      }
+    }
+  } else if (now - flashT >= 500){
+    flashRows = [];
+  }
+}
+
+function drawNext(){
+  nctx.clearRect(0, 0, nextCv.width, nextCv.height);
+  const def = SHAPES[next.key];
+  const sz = 26;
+  const offX = (nextCv.width - def.w*sz)/2;
+  const offY = (nextCv.height - def.h*sz)/2;
+  for (const [cx, cy] of def.cells){
+    drawBlock(nctx, offX + cx*sz, offY + cy*sz, sz, def.color, { leaf:true });
+  }
+}
+
+/* ---------- HUD ---------- */
+function updateHud(){
+  $('score').textContent = score;
+  $('level').textContent = level;
+  $('lines').textContent = lines;
+}
+
+function splash(n){
+  const msgs = {1:'Сочно! 🍍', 2:'Двойной фреш! 🍹', 3:'Трипл-коктейль! 🥤', 4:'ANANAS BLAST!! 👑🍍'};
+  showOverlayFlash(msgs[n] || 'Вкусно!');
+}
+
+let flashMsgTimer = null;
+function showOverlayFlash(text){
+  // маленькое всплывающее сообщение над полем
+  let el = document.getElementById('juiceMsg');
+  if (!el){
+    el = document.createElement('div');
+    el.id = 'juiceMsg';
+    el.style.cssText = 'position:absolute;top:14%;left:50%;transform:translateX(-50%);font-size:26px;font-weight:bold;color:#fff;text-shadow:2px 2px 0 #b06f0a,0 0 18px rgba(255,215,61,.9);z-index:6;pointer-events:none;transition:opacity .4s;white-space:nowrap;';
+    document.querySelector('.game-wrap').appendChild(el);
+  }
+  el.textContent = text;
+  el.style.opacity = 1;
+  clearTimeout(flashMsgTimer);
+  flashMsgTimer = setTimeout(() => el.style.opacity = 0, 900);
+}
+
+/* ---------- Игровой цикл ---------- */
+function loop(now){
+  requestAnimationFrame(loop);
+  if (!running) { render(now); return; }
+  const dt = now - lastTime;
+  lastTime = now;
+  if (!paused && !gameOver){
+    acc += dt;
+    while (acc > currentSpeed() && running && !gameOver){
+      acc -= currentSpeed();
+      stepDown();
+    }
+  }
+  render(now);
+}
+
+/* ---------- Управление игрой ---------- */
+function reset(){
+  grid = emptyGrid();
+  score = 0; lines = 0; level = 1;
+  flashRows = []; gameOver = false; paused = false;
+  acc = 0; dropTimer = 0;
+  next = { key: KEYS[Math.floor(Math.random()*KEYS.length)] };
+  spawn();
+  updateHud();
+}
+
+function startGame(){
+  reset();
+  running = true;
+  lastTime = performance.now();
+  hideOverlay();
+}
+
+function togglePause(){
+  if (!running || gameOver) return;
+  paused = !paused;
+  $('pauseBtn').textContent = paused ? '▶ Продолжить' : '⏸ Пауза';
+  if (paused){
+    showOverlay('😴', 'Передышка', 'Ананас отдыхает… Нажми «Продолжить», когда будешь готов(а)!', '▶ Продолжить', () => togglePause());
+  } else {
+    hideOverlay();
+    lastTime = performance.now();
+  }
+}
+
+function endGame(){
+  gameOver = true;
+  running = false;
+  showOverlay('🍍👑', 'Игра окончена!',
+    `Ты выдавил ${score.toLocaleString('ru-RU')} мл ананасового сока и собрал ${lines} лини(й)!`,
+    '🔄 Ещё разок!', startGame);
+}
+
+/* ---------- Оверлей ---------- */
+const overlay = $('overlay');
+function showOverlay(emoji, title, text, btn, action){
+  $('ovEmoji').textContent = emoji;
+  $('ovTitle').textContent = title;
+  $('ovText').innerHTML = text;
+  $('ovBtn').textContent = btn;
+  $('ovBtn').onclick = action;
+  overlay.classList.remove('hidden');
+}
+function hideOverlay(){ overlay.classList.add('hidden'); }
+
+/* ---------- Ввод ---------- */
+document.addEventListener('keydown', e => {
+  if (!running || gameOver) {
+    if (e.code === 'Enter' && !overlay.classList.contains('hidden')) $('ovBtn').click();
+    return;
+  }
+  if (paused && e.code !== 'KeyP') return;
+  switch (e.code){
+    case 'ArrowLeft':  move(-1); break;
+    case 'ArrowRight': move(1);  break;
+    case 'ArrowDown':  stepDown(); score += 1; updateHud(); break;
+    case 'ArrowUp':    case 'KeyX': tryRotate(); break;
+    case 'Space':      e.preventDefault(); hardDrop(); updateHud(); break;
+    case 'KeyP':       togglePause(); break;
+  }
+});
+
+$('pauseBtn').addEventListener('click', togglePause);
+$('restartBtn').addEventListener('click', startGame);
+
+/* мобильные кнопки */
+document.querySelectorAll('.mbtn').forEach(b => {
+  const act = b.dataset.act;
+  const fire = e => {
+    e.preventDefault();
+    if (!running || paused || gameOver) return;
+    if (act === 'left') move(-1);
+    if (act === 'right') move(1);
+    if (act === 'rot') tryRotate();
+    if (act === 'down'){ stepDown(); score += 1; updateHud(); }
+    if (act === 'drop'){ hardDrop(); updateHud(); }
+  };
+  b.addEventListener('touchstart', fire, {passive:false});
+  b.addEventListener('mousedown', fire);
+});
+
+/* свайпы по полю */
+let tsx = 0, tsy = 0, tMoved = false;
+boardCv.addEventListener('touchstart', e => {
+  const t = e.touches[0]; tsx = t.clientX; tsy = t.clientY; tMoved = false;
+}, {passive:true});
+boardCv.addEventListener('touchmove', e => {
+  if (!running || paused || gameOver) return;
+  const t = e.touches[0];
+  const dx = t.clientX - tsx, dy = t.clientY - tsy;
+  if (Math.abs(dx) > CELL*0.8){ move(dx > 0 ? 1 : -1); tsx = t.clientX; tMoved = true; }
+  else if (dy > CELL*0.8){ stepDown(); tsy = t.clientY; tMoved = true; }
+}, {passive:true});
+boardCv.addEventListener('touchend', e => {
+  if (!running || paused || gameOver) return;
+  if (!tMoved) tryRotate();
+});
+
+/* ---------- Старт ---------- */
+reset();
+running = false;
+showOverlay('🍍', 'Ананасовый Тетрис',
+  'Собирай сочные ряды из тропических долек! Управление: стрелки, <b>Space</b> — сброс, <b>P</b> — пауза.',
+  '▶ Начать сок! 🍍', startGame);
+requestAnimationFrame(loop);
+
+})();
+</script>
+</body>
+</html>
